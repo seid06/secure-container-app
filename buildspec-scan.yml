@@ -11,14 +11,19 @@ phases:
       - case "$IMAGE_DIGEST" in sha256:*) ;; *) IMAGE_DIGEST="sha256:$IMAGE_DIGEST" ;; esac
       - echo "Yoxlanılan image - $REPO_NAME@$IMAGE_DIGEST"
       - |
+        DIGEST_HEX=${IMAGE_DIGEST#sha256:}
         STATUS="PENDING"
-        for i in $(seq 1 30); do
-          OUT=$(aws ecr describe-image-scan-findings --repository-name "$REPO_NAME" --image-id imageDigest="$IMAGE_DIGEST" --max-results 1 --no-paginate --query 'imageScanStatus.status' --output text 2>&1)
-          echo "Cəhd $i - cavab: $OUT"
-          if echo "$OUT" | grep -qE "ACTIVE|COMPLETE"; then STATUS="ACTIVE"; break; fi
+        for i in $(seq 1 45); do
+          OUT=$(aws inspector2 list-coverage --filter-criteria "{\"ecrRepositoryName\":[{\"comparison\":\"EQUALS\",\"value\":\"$REPO_NAME\"}]}" --query "coveredResources[?contains(resourceId,'$DIGEST_HEX')].scanStatus.reason | [0]" --output text 2>&1)
+          echo "Cəhd $i - Inspector skan vəziyyəti: $OUT"
+          case "$OUT" in
+            SUCCESSFUL) STATUS="DONE"; break ;;
+            UNSUPPORTED*|*EXPIRED*) echo "XƏTA - Inspector bu image-i skan edə bilmir ($OUT)"; exit 1 ;;
+          esac
           sleep 20
         done
-        if [ "$STATUS" != "ACTIVE" ]; then echo "XƏTA - skan vaxtında tamamlanmadı"; exit 1; fi
+        if [ "$STATUS" != "DONE" ]; then echo "XƏTA - skan vaxtında tamamlanmadı"; exit 1; fi
+      - sleep 15
       - FILTER_BASE="\"ecrImageHash\":[{\"comparison\":\"EQUALS\",\"value\":\"$IMAGE_DIGEST\"}],\"findingStatus\":[{\"comparison\":\"EQUALS\",\"value\":\"ACTIVE\"}]"
       - aws inspector2 list-findings --filter-criteria "{$FILTER_BASE}" > scan-report.json
       - CRITICAL=$(aws inspector2 list-findings --filter-criteria "{$FILTER_BASE,\"severity\":[{\"comparison\":\"EQUALS\",\"value\":\"CRITICAL\"}]}" --query 'length(findings)' --output text)
