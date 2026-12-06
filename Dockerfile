@@ -1,11 +1,11 @@
 # 1-ci mərhələ: asılılıqların quraşdırılması
-FROM public.ecr.aws/docker/library/python:3.9-slim-buster AS builder
+FROM public.ecr.aws/docker/library/python:3.12-slim AS builder
 WORKDIR /build
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
  
 # 2-ci mərhələ: minimal icra mühiti
-FROM public.ecr.aws/docker/library/python:3.9-slim-buster
+FROM public.ecr.aws/docker/library/python:3.12-slim
 RUN useradd --uid 10001 --no-create-home appuser
 WORKDIR /app
 COPY --from=builder /install /usr/local
