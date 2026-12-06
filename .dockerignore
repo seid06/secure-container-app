@@ -1,0 +1,4 @@
+.git
+*.md
+buildspec-*.yml
+trustpolicy.json
