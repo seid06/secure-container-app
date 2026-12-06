@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "trustPolicies": [
+    {
+      "name": "scp-trust-policy",
+      "registryScopes": ["*"],
+      "signatureVerification": { "level": "strict" },
+      "trustStores": ["signingAuthority:aws-signer-ts"],
+      "trustedIdentities": ["PROFILE_ARN"]
+    }
+  ]
+}
