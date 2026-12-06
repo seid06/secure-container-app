@@ -13,17 +13,12 @@ phases:
       - |
         STATUS="PENDING"
         for i in $(seq 1 30); do
-          STATUS=$(aws ecr describe-image-scan-findings \
-            --repository-name "$REPO_NAME" \
-            --image-id imageDigest="$IMAGE_DIGEST" \
-            --query 'imageScanStatus.status' --output text 2>/dev/null || echo "PENDING")
-          echo "Cəhd $i - skan statusu: $STATUS"
-          if [ "$STATUS" = "ACTIVE" ] || [ "$STATUS" = "COMPLETE" ]; then break; fi
+          OUT=$(aws ecr describe-image-scan-findings --repository-name "$REPO_NAME" --image-id imageDigest="$IMAGE_DIGEST" --max-results 1 --no-paginate --query 'imageScanStatus.status' --output text 2>&1)
+          echo "Cəhd $i - cavab: $OUT"
+          if echo "$OUT" | grep -qE "ACTIVE|COMPLETE"; then STATUS="ACTIVE"; break; fi
           sleep 20
         done
-        if [ "$STATUS" != "ACTIVE" ] && [ "$STATUS" != "COMPLETE" ]; then
-          echo "XƏTA - skan vaxtında tamamlanmadı"; exit 1
-        fi
+        if [ "$STATUS" != "ACTIVE" ]; then echo "XƏTA - skan vaxtında tamamlanmadı"; exit 1; fi
       - FILTER_BASE="\"ecrImageHash\":[{\"comparison\":\"EQUALS\",\"value\":\"$IMAGE_DIGEST\"}],\"findingStatus\":[{\"comparison\":\"EQUALS\",\"value\":\"ACTIVE\"}]"
       - aws inspector2 list-findings --filter-criteria "{$FILTER_BASE}" > scan-report.json
       - CRITICAL=$(aws inspector2 list-findings --filter-criteria "{$FILTER_BASE,\"severity\":[{\"comparison\":\"EQUALS\",\"value\":\"CRITICAL\"}]}" --query 'length(findings)' --output text)
