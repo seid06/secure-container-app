@@ -1,0 +1,40 @@
+version: 0.2
+ 
+env:
+  variables:
+    MAX_CRITICAL: "0"
+    MAX_HIGH: "3"
+ 
+phases:
+  build:
+    commands:
+      - case "$IMAGE_DIGEST" in sha256:*) ;; *) IMAGE_DIGEST="sha256:$IMAGE_DIGEST" ;; esac
+      - echo "Yoxlanılan image - $REPO_NAME@$IMAGE_DIGEST"
+      - |
+        STATUS="PENDING"
+        for i in $(seq 1 30); do
+          STATUS=$(aws ecr describe-image-scan-findings \
+            --repository-name "$REPO_NAME" \
+            --image-id imageDigest="$IMAGE_DIGEST" \
+            --query 'imageScanStatus.status' --output text 2>/dev/null || echo "PENDING")
+          echo "Cəhd $i - skan statusu: $STATUS"
+          if [ "$STATUS" = "ACTIVE" ] || [ "$STATUS" = "COMPLETE" ]; then break; fi
+          sleep 20
+        done
+        if [ "$STATUS" != "ACTIVE" ] && [ "$STATUS" != "COMPLETE" ]; then
+          echo "XƏTA: skan vaxtında tamamlanmadı"; exit 1
+        fi
+      - FILTER_BASE="\"ecrImageHash\":[{\"comparison\":\"EQUALS\",\"value\":\"$IMAGE_DIGEST\"}],\"findingStatus\":[{\"comparison\":\"EQUALS\",\"value\":\"ACTIVE\"}]"
+      - aws inspector2 list-findings --filter-criteria "{$FILTER_BASE}" > scan-report.json
+      - CRITICAL=$(aws inspector2 list-findings --filter-criteria "{$FILTER_BASE,\"severity\":[{\"comparison\":\"EQUALS\",\"value\":\"CRITICAL\"}]}" --query 'length(findings)' --output text)
+      - HIGH=$(aws inspector2 list-findings --filter-criteria "{$FILTER_BASE,\"severity\":[{\"comparison\":\"EQUALS\",\"value\":\"HIGH\"}]}" --query 'length(findings)' --output text)
+      - echo "Nəticə - CRITICAL=$CRITICAL, HIGH=$HIGH (hədlər - $MAX_CRITICAL / $MAX_HIGH)"
+      - |
+        if [ "$CRITICAL" -gt "$MAX_CRITICAL" ] || [ "$HIGH" -gt "$MAX_HIGH" ]; then
+          echo "TƏHLÜKƏSİZLİK QAPISI: image rədd edildi, imzalanmayacaq"; exit 1
+        fi
+      - echo "TƏHLÜKƏSİZLİK QAPISI: image qəbul edildi"
+ 
+artifacts:
+  files:
+    - scan-report.json
