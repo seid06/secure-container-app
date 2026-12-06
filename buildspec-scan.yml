@@ -1,10 +1,10 @@
 version: 0.2
- 
+
 env:
   variables:
     MAX_CRITICAL: "0"
     MAX_HIGH: "3"
- 
+
 phases:
   build:
     commands:
@@ -22,7 +22,7 @@ phases:
           sleep 20
         done
         if [ "$STATUS" != "ACTIVE" ] && [ "$STATUS" != "COMPLETE" ]; then
-          echo "XƏTA: skan vaxtında tamamlanmadı"; exit 1
+          echo "XƏTA - skan vaxtında tamamlanmadı"; exit 1
         fi
       - FILTER_BASE="\"ecrImageHash\":[{\"comparison\":\"EQUALS\",\"value\":\"$IMAGE_DIGEST\"}],\"findingStatus\":[{\"comparison\":\"EQUALS\",\"value\":\"ACTIVE\"}]"
       - aws inspector2 list-findings --filter-criteria "{$FILTER_BASE}" > scan-report.json
@@ -31,10 +31,10 @@ phases:
       - echo "Nəticə - CRITICAL=$CRITICAL, HIGH=$HIGH (hədlər - $MAX_CRITICAL / $MAX_HIGH)"
       - |
         if [ "$CRITICAL" -gt "$MAX_CRITICAL" ] || [ "$HIGH" -gt "$MAX_HIGH" ]; then
-          echo "TƏHLÜKƏSİZLİK QAPISI: image rədd edildi, imzalanmayacaq"; exit 1
+          echo "TƏHLÜKƏSİZLİK QAPISI - image rədd edildi, imzalanmayacaq"; exit 1
         fi
-      - echo "TƏHLÜKƏSİZLİK QAPISI: image qəbul edildi"
- 
+      - echo "TƏHLÜKƏSİZLİK QAPISI - image qəbul edildi"
+
 artifacts:
   files:
     - scan-report.json
